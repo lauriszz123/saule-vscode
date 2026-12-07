@@ -132,9 +132,38 @@ changing one is a change to all three: update
 [saule-nvim](https://github.com/lauriszz123/saule-nvim) alongside it and
 re-run every suite.
 
+## Tests
+
 ```powershell
-npm test
+npm test              # the grammar, the indent model, the manifest: seconds, no editor
+npm run test:editor   # the extension in a real VS Code, against saule-lsp
+npm run test:all      # both
 ```
+
+`npm test` needs nothing but Node. It checks three things against the
+language itself, from files copied out of the
+[saule](https://github.com/lauriszz123/saule) repository (`grammar/conformance/`
+there, `test/fixtures/` here):
+
+- **the grammar against the lexer.** `tokens.sau` holds every kind of token,
+  and `tokens.txt` is what the real lexer makes of it. The grammar has to give
+  each token the same kind.
+- **the indentation against `saule fmt`.** `indent-conformance.sau` is laid out
+  exactly as the formatter prints it, and the indent model has to give every
+  line the indent it has.
+- **the manifest against the code.** Every command is registered, every
+  setting is declared and read, and the patterns in
+  `language-configuration.json` match the lines they are for.
+
+`npm run test:editor` downloads VS Code into `.vscode-test/` the first time,
+opens it on a copy of `test/fixtures/workspace/`, and drives it: diagnostics,
+hover, completion, go to definition, references, the outline, signature help,
+inlay hints, formatting, indentation while typing, comments, bracket pairs,
+Run File and a server restart. It needs the Saule toolchain installed as a
+user has it (`saule` and `saule-lsp` on `PATH` or in `~/.saule/bin`), and on
+Linux a display (`xvfb-run -a npm run test:editor` without one).
+
+Run both before packaging a release.
 
 ## Syntax highlighting
 

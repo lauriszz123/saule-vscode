@@ -1,0 +1,18 @@
+--- A shape with an area.
+export class Circle
+  radius: float
+
+  fn init(radius: float)
+    self.radius = radius
+  end
+
+  --- The area of the circle.
+  fn area() -> float
+    return 3.14159 * self.radius * self.radius
+  end
+end
+
+--- Twice a number.
+export fn twice(n: integer) -> integer
+  return n * 2
+end

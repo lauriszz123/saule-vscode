@@ -5,5 +5,5 @@
 // Not compiling the tests in the first place is unambiguous.
 {
   "extends": "./tsconfig.json",
-  "exclude": ["node_modules", "out", "src/**/*.test.ts"]
+  "exclude": ["node_modules", "out", "src/**/*.test.ts", "src/test/**"]
 }

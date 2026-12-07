@@ -340,6 +340,20 @@ test("a blank line takes the enclosing block's indent", () => {
   assertIndent(new SauleIndent(2, 0), indentOfLine(text, 3));
 });
 
+test("a blank line after open brackets is one level in, however many opened", () => {
+  // The line Enter has just made, before anything is typed on it. It is
+  // where the next word goes, so it has that word's indent already.
+  assertIndent(new SauleIndent(0, 1), indentOfLine("call(\n\n", 1));
+  assertIndent(new SauleIndent(0, 1), indentOfLine("HStack(children: {\n\n", 1));
+  assertIndent(new SauleIndent(0, 1), indentOfLine("f(g(h(\n\n", 1));
+  assertIndent(new SauleIndent(1, 1), indentOfLine("fn f()\n  call(a, {\n\n", 2));
+  // The same line with a word on it, and with the closers on it.
+  assertIndent(new SauleIndent(0, 1), indentOfLine("HStack(children: {\n  a\n", 1));
+  assertIndent(new SauleIndent(0, 0), indentOfLine("HStack(children: {\n})\n", 1));
+  // And a second blank line under the first.
+  assertIndent(new SauleIndent(0, 1), indentOfLine("HStack(children: {\n\n\n", 2));
+});
+
 test("a closer typed at the body indent still resolves one level out", () => {
   // What the editor sees mid-keystroke: Enter has indented the line to the body
   // level and the closer has just been typed into it. The answer must not

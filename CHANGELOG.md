@@ -1,5 +1,20 @@
 # Changelog
 
+## 26.35
+
+### Fixed
+
+- A keyword written after a dot is highlighted as the member it is: `String.match(s, p)` and `range.end` were coloured as a `match` and an `end`, and indented the lines after them as if a block had opened or closed.
+- `a < b and c > (d)` is highlighted as two comparisons, not as a call with type arguments.
+- Enter after two brackets opened on one line, `HStack(children: {`, steps in one level, where `saule fmt` puts the line. It stepped in one level for each bracket.
+- A condition or a loop header broken across lines inside a call's brackets is indented as `saule fmt` lays it out, and so is the body after its `then` or `do`.
+- A `fn` type in a parameter list (`open: fn(string, fn(string) -> nil)`), in a table's type, or as an arrow function's parameter no longer indents the next line as if it opened a block.
+- A trailing block that takes parameters, `Dropdown(items) do (index: integer)`, indents its body one level.
+
+### Added
+
+- Tests that the grammar agrees with the Saule lexer on every kind of token, that the indentation agrees with `saule fmt` on a shared program, and a suite that runs in a real VS Code against `saule-lsp`. See "Tests" in the README.
+
 ## 26.32
 
 ### Added

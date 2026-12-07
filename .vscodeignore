@@ -4,6 +4,7 @@
 # dependency and must ship in the .vsix. vsce already prunes devDependencies
 # automatically, so only production deps are bundled.
 .vscode/**
+.vscode-test/**
 src/**
 test/**
 scripts/**

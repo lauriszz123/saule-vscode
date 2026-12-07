@@ -153,3 +153,93 @@ end
 local fn helper(xs: string[]) -> string[]
   return xs
 end
+
+fn memberNames(text: string, range: Range) -> integer
+  local parts: string[]? = String.match(text, "^(%d+)%.?(%d?%d?)$")
+  if parts == nil then
+    return range.end
+  end
+  local kind = text?.type
+  return #parts
+end
+
+fn brokenHeaders(dungeon: Dungeon, reach: integer, px: integer, py: integer)
+  if dx * dx + dy * dy <= reach * reach and dungeon.inside(px, py) and not dungeon.isSeen(
+    px,
+    py,
+    reach
+  ) then
+    dungeon.markSeen(px, py)
+  elseif dx * dx + dy * dy > reach * reach and dungeon.inside(px, py) and dungeon.isSeenFromFar(
+    px,
+    py,
+    reach
+  ) then
+    dungeon.forget(px, py)
+  end
+  while dx * dx + dy * dy <= reach * reach and dungeon.inside(px, py) and not dungeon.isSeen(
+    px,
+    py,
+    reach
+  ) do
+    dungeon.markSeen(px, py)
+  end
+  for cell in dungeon.cellsWithinReachOfThePlayer(
+    px,
+    py,
+    reach,
+    dungeon.width,
+    dungeon.height,
+    dungeon.depth
+  ) do
+    cell.light()
+  end
+end
+
+fn bracketsOnOneLine(head: integer[], theme: Theme)
+  if head[1] > 0 then
+    if head[2] > 0 then
+      checksum = (checksum + Iter.reduce(
+        Iter.zipWith(head, head, (a, b) => a + b),
+        0,
+        (a, v) => a + v
+      )) % 1000000007
+    end
+  end
+  return HStack(children: {
+    CalendarStep(icon: Icons.chevronLeft, theme: theme, onTap: fn()
+      if self.onMonth != nil then
+        self.onMonth!(-1)
+      end
+    end),
+    Text("month"),
+  })
+end
+
+local each: table<fn(integer[], fn(integer) -> boolean) -> integer> = {
+  fn(t: integer[], f: fn(integer) -> boolean) -> integer
+    return Iter.count(t, f)
+  end,
+}
+
+export class FilePrompts
+  open: fn(string, fn(string) -> nil) -> nil
+  each: table<fn(integer[], fn(integer) -> boolean) -> integer>
+  save: fn(string, string, fn(string) -> nil) -> nil
+
+  fn init()
+    self.open = (folder: string, done: fn(string) -> nil) => nil
+    self.save = (folder: string, name: string, done: fn(string) -> nil) => nil
+  end
+end
+
+fn trailingBlockWithParameters(spriteItems: string[], spriteIds: integer[], object: GameObject)
+  Dropdown(items: spriteItems, selected: indexOf(spriteIds, object.spriteId), placeholder: "None") do (
+    index: integer
+  )
+    editor.setObjectSprite(id, spriteIds[index])
+  end
+  List(items) do (item: string, index: integer)
+    Label(item)
+  end
+end

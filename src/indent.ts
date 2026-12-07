@@ -25,9 +25,11 @@ export const INDENT_DEFAULT = 2;
  * statements, and the arm is closed by the next `case` or by the `match`'s
  * `end` rather than by one of its own.
  *
- * `LoopHeader` is a `for` / `while` block whose header has not reached its
- * `do` yet. It is a block like any other — it just remembers that the next
- * `do` belongs to the header and so must not open a second one.
+ * `LoopHeader` is a `for` / `while` whose header has not reached its `do`
+ * yet, and `IfHeader` an `if` / `elseif` that has not reached its `then`.
+ * Neither is a level until then: a condition broken inside a call's brackets
+ * is one level in from the keyword, where `saule fmt` puts it, and the body
+ * that follows the `do` or the `then` is one level in as well.
  *
  * The rest are what keep this in step with `saule fmt`:
  *
@@ -43,6 +45,7 @@ export const INDENT_DEFAULT = 2;
 const enum Frame {
   Block,
   LoopHeader,
+  IfHeader,
   Interface,
   Case,
   Bracket,
@@ -67,6 +70,23 @@ function decideBrackets(stack: Frame[], to: Frame): void {
   }
 }
 
+/**
+ * A line has ended with brackets still undecided: their contents start on
+ * the next line.
+ *
+ * However many opened on that line, the contents are one level in, not one
+ * per bracket: `HStack(children: {` steps what follows in once, and the `})`
+ * that closes both sits back where the line began. So the innermost bracket
+ * carries the level and the ones it opened inside carry none.
+ */
+function settleBrackets(stack: Frame[]): void {
+  let innermost = true;
+  for (let i = stack.length - 1; i >= 0 && stack[i] === Frame.Bracket; i--) {
+    stack[i] = innermost ? Frame.SettledBracket : Frame.HuggedBracket;
+    innermost = false;
+  }
+}
+
 /** Push a frame that opens a block, which hugs any bracket still undecided. */
 function pushBlock(stack: Frame[], frame: Frame): void {
   decideBrackets(stack, Frame.HuggedBracket);
@@ -77,7 +97,6 @@ function pushBlock(stack: Frame[], frame: Frame): void {
 const BLOCK_OPENERS = new Set([
   "class",
   "enum",
-  "if",
   "repeat",
   "try",
   "match",
@@ -195,9 +214,16 @@ export function indentForLine(
   let previousStart = 0;
   // Inside `type Name = …`, where every `fn` is a type and opens nothing.
   let inAlias = false;
-  for (const token of tokens(text, lineEnd)) {
+  // One entry per bracket still open, true where it is the parameter list of
+  // a function *type*. Everything inside such a list is a type as well, so a
+  // `fn` there opens nothing either: `open: fn(string, fn(string) -> nil)`.
+  const typeLists: boolean[] = [];
+  let lastFnWasType = false;
+  const all = [...tokens(text, lineEnd)];
+  for (let index = 0; index < all.length; index++) {
+    const token = all[index];
     const newLine = text.slice(previousStart, token.start).includes("\n");
-    if (newLine) decideBrackets(stack, Frame.SettledBracket);
+    if (newLine) settleBrackets(stack);
     if (token.start >= lineStart) {
       firstOnLine = token.word;
       break;
@@ -210,10 +236,36 @@ export function indentForLine(
     ) {
       inAlias = true;
     }
-    apply(token.word, previous, beforePrevious, stack, newLine, inAlias);
+    const inTypeList = typeLists.length > 0 && typeLists[typeLists.length - 1];
+    const depth = stack.length;
+    apply(
+      token.word,
+      previous,
+      beforePrevious,
+      stack,
+      newLine,
+      inAlias ||
+        inTypeList ||
+        (token.word === "fn" && previous === ":" && listClosesOnLine(text, all, index)),
+    );
+    if (token.word === "fn") {
+      // A `fn` that opened nothing was read as a type.
+      lastFnWasType = stack.length === depth;
+    } else if (OPEN_BRACKETS.has(token.word)) {
+      typeLists.push(inTypeList || (previous === "fn" && lastFnWasType));
+    } else if (CLOSE_BRACKETS.has(token.word)) {
+      typeLists.pop();
+    }
     beforePrevious = previous;
     previous = token.word;
     previousStart = token.start;
+  }
+  // A line with nothing on it yet, which is every line Enter has just made.
+  // No token of its own came by to say that the line before it had ended, so
+  // say it here: `f({` and Enter is one level in, as it is once a word is
+  // typed there, and not one level for each bracket.
+  if (firstOnLine === undefined && text.slice(previousStart, lineStart).includes("\n")) {
+    settleBrackets(stack);
   }
 
   let blocks = 0;
@@ -224,6 +276,8 @@ export function indentForLine(
     } else if (
       frame !== Frame.HuggedBracket &&
       frame !== Frame.FnHeader &&
+      frame !== Frame.LoopHeader &&
+      frame !== Frame.IfHeader &&
       frame !== Frame.InlineCase
     ) {
       blocks++;
@@ -251,6 +305,37 @@ export function indentForLine(
     Math.max(0, blocks - blockDedent),
     Math.max(0, brackets - bracketDedent),
   );
+}
+
+/**
+ * Whether the bracket around the `fn` at `index` closes on the `fn`'s own
+ * line, with no `end` before it does.
+ *
+ * `name: fn(…)` inside brackets is written two ways. As an argument or a
+ * table entry it is a function with a body, `onTap: fn() … end`, and the
+ * body's `end` comes before the bracket closes, on that line or a later one.
+ * As a parameter of an arrow function it is a type and has no body:
+ * `(done: fn(string) -> nil) => nil`. Nothing before the `fn` tells the two
+ * apart, so this reads on to the end of the line.
+ */
+function listClosesOnLine(
+  text: string,
+  all: readonly Token[],
+  index: number,
+): boolean {
+  let depth = 0;
+  for (let i = index + 1; i < all.length; i++) {
+    if (text.slice(all[i - 1].start, all[i].start).includes("\n")) return false;
+    const word = all[i].word;
+    if (word === "end") return false;
+    if (OPEN_BRACKETS.has(word)) {
+      depth++;
+    } else if (CLOSE_BRACKETS.has(word)) {
+      if (depth === 0) return true;
+      depth--;
+    }
+  }
+  return false;
 }
 
 function apply(
@@ -299,6 +384,13 @@ function apply(
     ) {
       pushBlock(stack, Frame.FnHeader);
     }
+  } else if (word === "if") {
+    pushBlock(stack, Frame.IfHeader);
+  } else if (word === "elseif") {
+    // The block it continues is a header again until this `then`.
+    if (top === Frame.Block) stack[stack.length - 1] = Frame.IfHeader;
+  } else if (word === "then") {
+    if (top === Frame.IfHeader) stack[stack.length - 1] = Frame.Block;
   } else if (BLOCK_OPENERS.has(word)) {
     pushBlock(stack, Frame.Block);
   } else if (LOOP_OPENERS.has(word)) {
@@ -318,6 +410,11 @@ function apply(
     if (top === Frame.Case || top === Frame.InlineCase) stack.pop();
     stack.push(Frame.Case);
   } else if (OPEN_BRACKETS.has(word)) {
+    // `Dropdown(items) do (index: integer)`: a trailing block that takes
+    // parameters. Like a `fn`, its body starts once the list has closed.
+    if (word === "(" && previous === "do" && top === Frame.Block) {
+      stack[stack.length - 1] = Frame.FnHeader;
+    }
     stack.push(Frame.Bracket);
   } else if (CLOSE_BRACKETS.has(word)) {
     if (isBracket(top)) {
@@ -340,6 +437,7 @@ function closeBlock(stack: Frame[]): void {
     stack[stack.length - 1] !== Frame.Block &&
     stack[stack.length - 1] !== Frame.FnHeader &&
     stack[stack.length - 1] !== Frame.LoopHeader &&
+    stack[stack.length - 1] !== Frame.IfHeader &&
     stack[stack.length - 1] !== Frame.Interface
   ) {
     stack.pop();
@@ -404,6 +502,35 @@ interface Token {
  * would arrive as `-` then `>` and stop marking a return type.
  */
 function* tokens(text: string, limit: number): Generator<Token> {
+  for (const token of rawTokens(text, limit)) {
+    yield token;
+  }
+}
+
+/**
+ * A word written straight after a `.` or a `?.` is a member's name, whatever
+ * it spells: `String.match(s, p)` calls a function and opens no `match`, and
+ * `range.end` closes nothing. The parser reads it the same way
+ * (`Parser::member_name`), and only when nothing stands between the dot and
+ * the word. Such a word is handed on with its dot, so that it is no keyword
+ * to anything that asks.
+ */
+function* rawTokens(text: string, limit: number): Generator<Token> {
+  let dotEnd = -1;
+  for (const token of scan(text, limit)) {
+    if (dotEnd === token.start && isIdentStart(token.word[0])) {
+      yield { word: "." + token.word, start: token.start };
+    } else {
+      yield token;
+    }
+    dotEnd =
+      token.word === "." || token.word === "?."
+        ? token.start + token.word.length
+        : -1;
+  }
+}
+
+function* scan(text: string, limit: number): Generator<Token> {
   const end = Math.min(limit, text.length);
   let i = 0;
   while (i < end) {

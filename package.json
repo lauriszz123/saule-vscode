@@ -166,6 +166,8 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "test": "tsc -p ./ && node --test out/*.test.js",
+    "test:editor": "tsc -p ./ && node out/test/runTest.js",
+    "test:all": "npm test && npm run test:editor",
     "sync:grammar": "node scripts/sync-grammar.mjs",
     "stamp": "node scripts/stamp-version.mjs"
   },
@@ -175,6 +177,9 @@
   "devDependencies": {
     "@types/node": "^25.9.1",
     "@types/vscode": "^1.91.0",
-    "typescript": "^6.0.3"
+    "@vscode/test-electron": "^3.1.0",
+    "typescript": "^6.0.3",
+    "vscode-oniguruma": "^2.0.1",
+    "vscode-textmate": "^9.4.1"
   }
 }

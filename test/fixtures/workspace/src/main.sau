@@ -1,0 +1,24 @@
+from "shapes" import Circle, twice
+
+class Refused extends Error
+  code: integer
+
+  fn init(what: string, code: integer)
+    self.super(what)
+    self.code = code
+  end
+end
+
+class Main
+  static fn main()
+    local circle = Circle(2.0)
+    println(circle.area())
+    println(twice(21))
+
+    try
+      throw Refused("no", 3)
+    catch e: Refused
+      println(e.message)
+    end
+  end
+end
