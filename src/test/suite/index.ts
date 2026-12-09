@@ -5,6 +5,8 @@
 // extension's dependencies to what it ships with.
 
 import { tests } from "./editor";
+// Registers its tests after the ones in `editor.ts`.
+import "./navigation";
 
 export async function run(): Promise<void> {
   const failed: string[] = [];

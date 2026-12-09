@@ -18,7 +18,7 @@ interface Test {
 
 export const tests: Test[] = [];
 
-function test(name: string, body: () => Promise<void>): void {
+export function test(name: string, body: () => Promise<void>): void {
   tests.push({ name, body });
 }
 
@@ -26,7 +26,7 @@ function test(name: string, body: () => Promise<void>): void {
 
 const EXTENSION_ID = "saule.saule";
 
-function root(): string {
+export function root(): string {
   const folder = vscode.workspace.workspaceFolders?.[0];
   assert.ok(folder, "the test workspace is open");
   return folder.uri.fsPath;
@@ -36,7 +36,7 @@ function fileUri(relative: string): vscode.Uri {
   return vscode.Uri.file(path.join(root(), relative));
 }
 
-async function open(relative: string): Promise<vscode.TextEditor> {
+export async function open(relative: string): Promise<vscode.TextEditor> {
   const document = await vscode.workspace.openTextDocument(fileUri(relative));
   return vscode.window.showTextDocument(document);
 }
@@ -46,7 +46,7 @@ function delay(ms: number): Promise<void> {
 }
 
 /** Ask again until `probe` answers something, or say what was being waited for. */
-async function waitFor<T>(
+export async function waitFor<T>(
   what: string,
   probe: () => T | undefined | Promise<T | undefined>,
   timeout = 20000,
@@ -78,11 +78,11 @@ function positionOf(
   return document.positionAt(at + offset);
 }
 
-function messages(uri: vscode.Uri): string[] {
+export function messages(uri: vscode.Uri): string[] {
   return vscode.languages.getDiagnostics(uri).map((d) => d.message);
 }
 
-async function replaceAll(editor: vscode.TextEditor, text: string): Promise<void> {
+export async function replaceAll(editor: vscode.TextEditor, text: string): Promise<void> {
   const whole = new vscode.Range(
     editor.document.positionAt(0),
     editor.document.positionAt(editor.document.getText().length),
@@ -90,7 +90,7 @@ async function replaceAll(editor: vscode.TextEditor, text: string): Promise<void
   assert.ok(await editor.edit((edit) => edit.replace(whole, text)));
 }
 
-function hoverText(hovers: vscode.Hover[]): string {
+export function hoverText(hovers: vscode.Hover[]): string {
   return hovers
     .flatMap((h) => h.contents)
     .map((c) => (typeof c === "string" ? c : c.value))

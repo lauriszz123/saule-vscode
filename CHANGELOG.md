@@ -1,5 +1,15 @@
 # Changelog
 
+## 26.36
+
+### Added
+
+- Highlighting for `const`, which Saule 26.36 adds: `const LIMIT: integer = 8`, `export const NAME = "x"`, and `const` and `static const` fields.
+- Editor tests in a real VS Code on a program with a constant, a module variable read inside a function, and a static read by its bare name.
+  - From every use of each name, go to definition must land on its declaration and find references must list every other use.
+  - Completion must offer what is in scope and the members after a dot.
+  - Every provider is asked at every position, and again while the file is typed out, and must answer.
+
 ## 26.35
 
 ### Fixed
