@@ -74,14 +74,17 @@ async function tokenize(source: string): Promise<Scoped[]> {
       const scopes = token.scopes.filter((s) => s !== "source.saule");
       out.push({ text, scopes });
     }
-    // A line break inside a block comment is part of the comment: the last
-    // piece of the line is the comment's, and has not closed it.
+    // A line break inside a block comment or a `[[ … ]]` string is part of
+    // it: the last piece of the line is the comment's or the string's, and
+    // has not closed it with `]]` or `]==]`.
     const last = out.at(-1);
     const open =
       result.tokens.length > 0 &&
       last !== undefined &&
-      last.scopes.some((s) => s.startsWith("comment.block")) &&
-      !last.text.endsWith("]]");
+      last.scopes.some(
+        (s) => s.startsWith("comment.block") || s.startsWith("string.quoted.other.multiline"),
+      ) &&
+      !/\](=*)\]$/.test(last.text);
     out.push({ text: "\n", scopes: open ? last.scopes : [] });
   }
   return out;
@@ -141,8 +144,9 @@ function lexemes(pieces: readonly Scoped[]): Lexeme[] {
     const kind = kindOf(piece.scopes);
     const whole = kind === "string" || kind === "comment";
     if (piece.text === "\n") {
-      // A line break ends a token unless a block comment runs through it.
-      if (joining && kind === "comment") {
+      // A line break ends a token unless a block comment or a `[[ … ]]`
+      // string runs through it.
+      if (joining && (kind === "comment" || kind === "string")) {
         out[out.length - 1].text += "\n";
       } else {
         joining = false;
