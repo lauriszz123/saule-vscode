@@ -1,18 +1,13 @@
 # Changelog
 
-## 26.38
-
-### Added
-
-- Highlighting for string interpolation, which Saule 26.38 adds: `"${name} has ${hp} HP"`. The code inside `${…}` is coloured as code, strings and tables in it included, and a format such as `${price:.2f}` is marked. `\${` stays text, and `[[ … ]]` strings never interpolate.
-- The grammar test reads a piece inside `${…}` by the scopes within the value, not by the string around it.
-
 ## 26.37
 
 ### Added
 
 - Highlighting for multi-line strings, which Saule 26.37 adds: `[[ … ]]`, and `[==[ … ]==]` that ends only at its own bracket. Block comments take the same levels, `--[==[ … ]==]`.
+- Highlighting for string interpolation, which Saule 26.37 adds: `"${name} has ${hp} HP"`. The code inside `${…}` is coloured as code, strings and tables in it included, and a format such as `${price:.2f}` is marked. `\${` stays text, and `[[ … ]]` strings never interpolate.
 - The grammar test follows a string or a block comment over several lines to the bracket with its own level.
+- The grammar test reads a piece inside `${…}` by the scopes within the value, not by the string around it.
 
 ### Fixed
 
