@@ -7,6 +7,10 @@
 - Highlighting for multi-line strings, which Saule 26.37 adds: `[[ … ]]`, and `[==[ … ]==]` that ends only at its own bracket. Block comments take the same levels, `--[==[ … ]==]`.
 - The grammar test follows a string or a block comment over several lines to the bracket with its own level.
 
+### Fixed
+
+- The editor tests pass on macOS. Their project was copied under `/var`, which is a symlink, and VS Code does not reload a document opened through a symlink when it changes on disk, so the test of a change on disk saw the old text ([saule#129](https://github.com/lauriszz123/saule/issues/129)).
+
 ## 26.36
 
 ### Added

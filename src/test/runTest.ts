@@ -26,7 +26,13 @@ async function main(): Promise<void> {
   // A copy of the project the tests edit, so nothing in the repository is
   // touched, and a profile of its own, so no setting of the person running
   // this is read or changed.
-  const scratch = fs.mkdtempSync(path.join(os.tmpdir(), "saule-vscode-"));
+  //
+  // Under the temporary directory's real path. On macOS that directory is
+  // under `/var`, a symlink to `/private/var`, and VS Code does not reload
+  // an open document that changes on disk when it was opened through a
+  // symlink. The test of a change on disk then saw the editor's old text
+  // and failed (saule#129).
+  const scratch = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "saule-vscode-"));
   const workspace = path.join(scratch, "workspace");
   fs.cpSync(
     path.join(extensionDevelopmentPath, "test", "fixtures", "workspace"),
