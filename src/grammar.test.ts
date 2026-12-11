@@ -99,8 +99,18 @@ async function scopesOf(source: string, text: string): Promise<string[]> {
 
 // ── the lexer's kinds ────────────────────────────────────────────────────────
 
-/** What the lexer would call a piece, from the scopes the grammar put on it. */
-function kindOf(scopes: readonly string[]): string {
+/**
+ * What the lexer would call a piece, from the scopes the grammar put on it.
+ *
+ * Inside a string's `${…}` every piece still carries the string's scope, so
+ * only the scopes within the innermost value say what the piece is.
+ */
+function kindOf(all: readonly string[]): string {
+  if (all.some((s) => s.startsWith("punctuation.section.embedded"))) return "interp";
+  if (all.some((s) => s.startsWith("constant.other.placeholder"))) return "format";
+  let inner = all.length;
+  while (inner > 0 && !all[inner - 1].startsWith("meta.embedded")) inner--;
+  const scopes = all.slice(inner);
   const has = (prefix: string) => scopes.some((s) => s.startsWith(prefix));
   if (has("comment.")) return "comment";
   if (has("string.")) return "string";
@@ -169,7 +179,8 @@ function lexemes(pieces: readonly Scoped[]): Lexeme[] {
     out.push({ kind, text: piece.text.trim() });
     joining = whole;
   }
-  return out;
+  // A string's text before a `${` ends with the space that was joined on.
+  return out.map((t) => ({ kind: t.kind, text: t.text.trim() }));
 }
 
 /** `>>` as two `>`: closing a nested generic, the grammar reads it as two. */
@@ -195,8 +206,11 @@ function recorded(): Lexeme[] {
         .replace(/\\(.)/g, (_, c: string) =>
           c === "n" ? "\n" : c === "t" ? "\t" : c === "r" ? "\r" : c,
         );
-      return { kind: line.slice(0, tab), text };
-    });
+      // The text around a value in a string keeps its spaces (` has `);
+      // the pieces read from the grammar are trimmed, so these are too.
+      return { kind: line.slice(0, tab), text: text.trim() };
+    })
+    .filter((token) => token.text !== "");
 }
 
 test("the grammar agrees with the lexer on every kind of token", async () => {
@@ -365,6 +379,28 @@ test("strings keep what is inside them, and mark their escapes", async () => {
   assert.ok(!pieces.some((p) => p.scopes.some((s) => s.startsWith("comment."))));
   const single = await tokenize("local s = 'it\\'s'");
   assert.ok(single.some((p) => p.scopes.includes("string.quoted.single.saule")));
+});
+
+test("a value in a string is code between its own braces", async () => {
+  const kinds = async (src: string) =>
+    lexemes(await tokenize(src)).map((t) => `${t.kind} ${t.text}`);
+  assert.deepEqual(await kinds('local s = "hi ${self.name}!"'), [
+    "keyword local", "name s", "op =", 'string "hi', "interp ${", "keyword self",
+    "op .", "name name", "interp }", 'string !"',
+  ]);
+  // A table's `}` inside the value does not end it.
+  assert.deepEqual(await kinds('"a ${ {1}[1]! } b"'), [
+    'string "a', "interp ${", "op {", "integer 1", "op }", "op [", "integer 1", "op ]",
+    "op !", "interp }", 'string b"',
+  ]);
+  // A `:` inside brackets is the call's; one outside them is the format.
+  assert.deepEqual(await kinds('"${f(a: x):.2f}"'), [
+    'string "', "interp ${", "name f", "op (", "name a", "op :", "name x", "op )",
+    "format :.2f", "interp }", 'string "',
+  ]);
+  // `\${` is text, and so is a `$` alone; `[[ … ]]` never has a value.
+  assert.deepEqual(await kinds('"\\${end} $5"'), ['string "\\${end} $5"']);
+  assert.deepEqual(await kinds("[[a ${end}]]"), ["string [[a ${end}]]"]);
 });
 
 test("comments: a line, a doc line, and a block over several lines", async () => {
